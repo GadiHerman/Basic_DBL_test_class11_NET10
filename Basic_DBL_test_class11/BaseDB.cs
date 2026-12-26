@@ -1,12 +1,4 @@
-﻿using Google.Protobuf.WellKnownTypes;
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Data.Common;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Xml.Linq;
+﻿using MySql.Data.MySqlClient;
 
 namespace Basic_DBL_test_class11
 {
@@ -14,98 +6,63 @@ namespace Basic_DBL_test_class11
     {
         protected abstract string GetTableName();
         protected abstract string GetPrimaryKeyName();
-        protected abstract T CreateModel(object[] row);
+        protected abstract T CreateModel(MySqlDataReader reader);
 
-        protected async Task<int> InsertAsync(Dictionary<string, object> fields)
-        {
-            string InKey = "(" + string.Join(",", fields.Keys) + ")";
-            string InValue = "VALUES(";
-            cmd.Parameters.Clear();
-            for (int i = 0; i < fields.Values.Count; i++)
-            {
-                string pn = "@" + fields.Keys.ElementAt(i);
-                InValue += pn + ',';
-                cmd.Parameters.AddWithValue(pn, fields.Values.ElementAt(i));
-            }
-            InValue = InValue.Remove(InValue.Length - 1);   //remove last ,
-            InValue += ")";
-
-            string sqlCommand = $"INSERT INTO {GetTableName()}  {InKey} {InValue};";
-
-            cmd.CommandText = sqlCommand;
-            await conn.OpenAsync();
-            int affectedRows = await cmd.ExecuteNonQueryAsync();
-            await conn.CloseAsync();
-            return affectedRows;
-        }
-
-
-        public async Task<List<T>> SelectAllAsync()
+        // מבצעת SELECT והופכת כל שורה לאובייקט
+        protected async Task<List<T>> SelectAsync(string sql, Dictionary<string, object> parameters)
         {
             List<T> list = new List<T>();
-            cmd.CommandText = $"SELECT * FROM {GetTableName()};";
-            if (conn.State != System.Data.ConnectionState.Open)
-                await conn.OpenAsync();
-
-            reader = (MySql.Data.MySqlClient.MySqlDataReader)await cmd.ExecuteReaderAsync();
-            int size = reader.FieldCount;
-            object[] row;
+            await using MySqlConnection conn = new MySqlConnection(ConnStr);
+            await using MySqlCommand cmd = CreateCommand(sql, conn, parameters);
+            await conn.OpenAsync();
+            await using MySqlDataReader reader = (MySqlDataReader)await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                row = new object[size];
-                reader.GetValues(row);
-                T dto = CreateModel(row);
-                list.Add(dto);
+                list.Add(CreateModel(reader));
             }
-
-            if (reader != null && !reader.IsClosed)
-                await reader.CloseAsync();
-            cmd.Parameters.Clear();
-            if (conn.State == System.Data.ConnectionState.Open)
-                await conn.CloseAsync();
-
             return list;
         }
 
-        protected async Task<int> UpdateAsync(Dictionary<string, object> fields, object id)
+        public async Task<List<T>> SelectAllAsync()
         {
-            string setClause = "SET ";
-            cmd.Parameters.Clear();
-            foreach (var field in fields)
-            {
-                string pn = "@" + field.Key;
-                setClause += $"{field.Key} = {pn},";
-                cmd.Parameters.AddWithValue(pn, field.Value);
-            }
-            setClause = setClause.Remove(setClause.Length - 1); // remove last
-
-            string idParamName = "@" + GetPrimaryKeyName();
-            cmd.Parameters.AddWithValue(idParamName, id);
-
-            string sqlCommand = $"UPDATE {GetTableName()} {setClause} WHERE {GetPrimaryKeyName()} = {idParamName};";
-
-            cmd.CommandText = sqlCommand;
-            await conn.OpenAsync();
-            int affectedRows = await cmd.ExecuteNonQueryAsync();
-            await conn.CloseAsync();
-
-            return affectedRows;
+            string sql = $"SELECT * FROM {GetTableName()} ORDER BY {GetPrimaryKeyName()}";
+            return await SelectAsync(sql, new Dictionary<string, object>());
         }
 
-        public async Task<int> DeleteAsync(object id)
+        // מחזירה null אם אין שורה עם המזהה הזה
+        public async Task<T?> SelectByIdAsync(int id)
         {
-            cmd.Parameters.Clear();
-            string idParamName = "@" + GetPrimaryKeyName();
-            cmd.Parameters.AddWithValue(idParamName, id);
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters.Add("id", id);
+            string sql = $"SELECT * FROM {GetTableName()} WHERE {GetPrimaryKeyName()} = @id";
+            List<T> list = await SelectAsync(sql, parameters);
+            return list.FirstOrDefault();
+        }
 
-            string sqlCommand = $"DELETE FROM {GetTableName()} WHERE {GetPrimaryKeyName()} = {idParamName};";
+        // מחזירה את המזהה החדש
+        protected async Task<int> InsertAsync(Dictionary<string, object> fields)
+        {
+            string columns = string.Join(", ", fields.Keys);
+            string values = string.Join(", ", fields.Keys.Select(k => "@" + k));
+            string sql = $"INSERT INTO {GetTableName()} ({columns}) VALUES ({values})";
+            return await ExecuteAsync(sql, fields, true);
+        }
 
-            cmd.CommandText = sqlCommand;
-            await conn.OpenAsync();
-            int affectedRows = await cmd.ExecuteNonQueryAsync();
-            await conn.CloseAsync();
+        protected async Task<int> UpdateAsync(Dictionary<string, object> fields, int id)
+        {
+            string setClause = string.Join(", ", fields.Keys.Select(k => $"{k} = @{k}"));
+            string sql = $"UPDATE {GetTableName()} SET {setClause} WHERE {GetPrimaryKeyName()} = @id";
+            Dictionary<string, object> parameters = new Dictionary<string, object>(fields);
+            parameters.Add("id", id);
+            return await ExecuteAsync(sql, parameters);
+        }
 
-            return affectedRows;
+        public async Task<int> DeleteAsync(int id)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters.Add("id", id);
+            string sql = $"DELETE FROM {GetTableName()} WHERE {GetPrimaryKeyName()} = @id";
+            return await ExecuteAsync(sql, parameters);
         }
     }
 }

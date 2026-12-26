@@ -1,41 +1,40 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using MySql.Data.MySqlClient;
 
 namespace Basic_DBL_test_class11
 {
     public class CustomerDB : BaseDB<Customer>
     {
+        protected override string GetTableName()
+        {
+            return "customers";
+        }
 
         protected override string GetPrimaryKeyName()
         {
             return "CustomerID";
         }
 
-        protected override string GetTableName()
-        {
-            return "customers";
-        }
-        protected override Customer CreateModel(object[] row)
+        protected override Customer CreateModel(MySqlDataReader reader)
         {
             Customer c = new Customer();
-            c.Id = int.Parse(row[0].ToString());
-            c.Name = row[1].ToString();
-            c.Email = row[2].ToString();
-            c.IsAdmin = bool.Parse(row[4].ToString());
+            c.Id = Convert.ToInt32(reader["CustomerID"]);
+            c.Name = reader.GetString("Name");
+            c.Email = reader.GetString("Email");
+            // IsAdmin יכול להיות NULL במסד, ואז הלקוח אינו מנהל
+            c.IsAdmin = reader["IsAdmin"] != DBNull.Value && Convert.ToBoolean(reader["IsAdmin"]);
             return c;
         }
 
-        public async Task<int> InsertAsync(Customer customer, string CustomerPassword)
+        // מעדכנת את customer.Id ומחזירה את המזהה החדש
+        public async Task<int> InsertAsync(Customer customer, string customerPassword)
         {
             Dictionary<string, object> fields = new Dictionary<string, object>();
             fields.Add("Name", customer.Name);
             fields.Add("Email", customer.Email);
             fields.Add("IsAdmin", customer.IsAdmin);
-            fields.Add("CustomerPassword", CustomerPassword);
-            return await InsertAsync(fields);
+            fields.Add("CustomerPassword", customerPassword);
+            customer.Id = await InsertAsync(fields);
+            return customer.Id;
         }
 
         public async Task<int> UpdateAsync(Customer customer)
@@ -44,7 +43,7 @@ namespace Basic_DBL_test_class11
             fields.Add("Name", customer.Name);
             fields.Add("Email", customer.Email);
             fields.Add("IsAdmin", customer.IsAdmin);
-            return await base.UpdateAsync(fields, customer.Id);
+            return await UpdateAsync(fields, customer.Id);
         }
     }
 }

@@ -1,6 +1,4 @@
-﻿using System.Threading.Tasks;
-
-namespace Basic_DBL_test_class11
+﻿namespace Basic_DBL_test_class11
 {
     internal class Program
     {
@@ -9,44 +7,36 @@ namespace Basic_DBL_test_class11
             CustomerDB customerDB = new CustomerDB();
 
             Console.WriteLine("--- Inserting Customer ---");
-            Customer customer = new Customer();
-            customer.Name = "Tal_New";
-            customer.Email = "tal_new@gmail.com";
-            customer.IsAdmin = false;
-            int affectedInsert = await customerDB.InsertAsync(customer, "1234");
-            Console.WriteLine($"Inserted {affectedInsert} row(s).");
+            Customer customer = new Customer(0, "Tal_New", "tal_new@gmail.com");
+            int newId = await customerDB.InsertAsync(customer, "1234");
+            Console.WriteLine($"Inserted customer with Id {newId}.");
 
             Console.WriteLine("\n--- Selecting All Customers ---");
-            List<Customer> list = await customerDB.SelectAllAsync();
-            for (int i = 0; i < list.Count; i++)
+            PrintCustomers(await customerDB.SelectAllAsync());
+
+            Console.WriteLine("\n--- Updating Customer ---");
+            customer.Name = "Tal_Updated";
+            customer.Email = "tal_updated@gmail.com";
+            int affectedUpdate = await customerDB.UpdateAsync(customer);
+            Console.WriteLine($"Updated {affectedUpdate} row(s).");
+
+            Console.WriteLine("\n--- Selecting By Id ---");
+            Customer? found = await customerDB.SelectByIdAsync(newId);
+            if (found != null)
             {
-                Console.WriteLine($"Id: {list[i].Id}, Name: {list[i].Name}, Email: {list[i].Email}");
+                Console.WriteLine($"Id: {found.Id}, Name: {found.Name}, Email: {found.Email}");
             }
 
-            if (list.Count > 0)
-            {
-                Console.WriteLine("\n--- Updating Customer ---");
-                Customer toUpdate = list[list.Count - 1];
-                toUpdate.Name = "Tal_Updated";
-                toUpdate.Email = "tal_updated@gmail.com";
+            Console.WriteLine("\n--- Deleting Customer ---");
+            int affectedDelete = await customerDB.DeleteAsync(newId);
+            Console.WriteLine($"Deleted {affectedDelete} row(s).");
+        }
 
-                int affectedUpdate = await customerDB.UpdateAsync(toUpdate);
-                Console.WriteLine($"Updated {affectedUpdate} row(s).");
-            }
-
-            Console.WriteLine("\n--- Selecting All After Update ---");
-            list = await customerDB.SelectAllAsync();
-            for (int i = 0; i < list.Count; i++)
+        static void PrintCustomers(List<Customer> list)
+        {
+            foreach (Customer c in list)
             {
-                Console.WriteLine($"Id: {list[i].Id}, Name: {list[i].Name}, Email: {list[i].Email}");
-            }
-
-            if (list.Count > 0)
-            {
-                Console.WriteLine("\n--- Deleting Customer ---");
-                int idToDelete = list[list.Count - 1].Id;
-                int affectedDelete = await customerDB.DeleteAsync(idToDelete);
-                Console.WriteLine($"Deleted {affectedDelete} row(s).");
+                Console.WriteLine($"Id: {c.Id}, Name: {c.Name}, Email: {c.Email}");
             }
         }
     }

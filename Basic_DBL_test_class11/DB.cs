@@ -1,35 +1,34 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data.Common;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using MySql.Data.MySqlClient;
+﻿using MySql.Data.MySqlClient;
 
 namespace Basic_DBL_test_class11
 {
     public abstract class DB
     {
+        protected const string ConnStr = @"server=localhost;
+                                           user id=root;
+                                           password=1234;
+                                           database=mystore";
 
-        private const string MySqlConnSTR = @"server=localhost;
-                                    user id=root;
-                                    password=1234;
-                                    persistsecurityinfo=True;
-                                    database=mystore";
-
-        protected MySqlConnection conn;
-        protected MySqlCommand cmd;
-        protected MySqlDataReader reader;
-
-        protected DB()
+        // יוצרת פקודה ומוסיפה לה את כל הפרמטרים
+        protected MySqlCommand CreateCommand(string sql, MySqlConnection conn, Dictionary<string, object> parameters)
         {
-            if (conn == null)
+            MySqlCommand cmd = new MySqlCommand(sql, conn);
+            foreach (var p in parameters)
             {
-                conn = new MySqlConnection(MySqlConnSTR);
+                cmd.Parameters.AddWithValue("@" + p.Key, p.Value);
             }
-            cmd = new MySqlCommand();
-            cmd.Connection = conn;
-            reader = null;
+            return cmd;
+        }
+
+        // מבצעת INSERT / UPDATE / DELETE
+        // מחזירה את מספר השורות שהושפעו, או את המזהה החדש אם returnNewId הוא true
+        protected async Task<int> ExecuteAsync(string sql, Dictionary<string, object> parameters, bool returnNewId = false)
+        {
+            await using MySqlConnection conn = new MySqlConnection(ConnStr);
+            await using MySqlCommand cmd = CreateCommand(sql, conn, parameters);
+            await conn.OpenAsync();
+            int affectedRows = await cmd.ExecuteNonQueryAsync();
+            return returnNewId ? (int)cmd.LastInsertedId : affectedRows;
         }
     }
 }
