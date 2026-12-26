@@ -65,5 +65,22 @@ namespace Basic_DBL_test_class11
             fields.Add("IsAdmin", customer.IsAdmin);
             return await UpdateAsync(fields, customer.Id);
         }
+
+        /// <summary>Checks an email and password against the customers table.</summary>
+        /// <param name="email">The email the user typed.</param>
+        /// <param name="customerPassword">The password the user typed.</param>
+        /// <returns>The matching customer, or null if the email or password is wrong.</returns>
+        public async Task<Customer?> LoginAsync(string email, string customerPassword)
+        {
+            Dictionary<string, object> parameters = new Dictionary<string, object>();
+            parameters.Add("Email", email);
+            parameters.Add("CustomerPassword", customerPassword);
+            // By default MySQL ignores upper/lower case when comparing text.
+            // COLLATE utf8mb4_0900_bin makes the password comparison exact.
+            string sql = $"SELECT * FROM {GetTableName()} WHERE Email = @Email " +
+                         "AND CustomerPassword COLLATE utf8mb4_0900_bin = @CustomerPassword";
+            List<Customer> list = await SelectAsync(sql, parameters);
+            return list.FirstOrDefault();
+        }
     }
 }
