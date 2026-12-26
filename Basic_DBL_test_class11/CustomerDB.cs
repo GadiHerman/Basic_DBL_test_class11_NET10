@@ -2,30 +2,44 @@
 
 namespace Basic_DBL_test_class11
 {
+    /// <summary>
+    /// Data access for the customers table.
+    /// SelectAllAsync, SelectByIdAsync and DeleteAsync are inherited from BaseDB.
+    /// </summary>
     public class CustomerDB : BaseDB<Customer>
     {
+        /// <inheritdoc/>
         protected override string GetTableName()
         {
             return "customers";
         }
 
+        /// <inheritdoc/>
         protected override string GetPrimaryKeyName()
         {
             return "CustomerID";
         }
 
+        /// <inheritdoc/>
         protected override Customer CreateModel(MySqlDataReader reader)
         {
+            // Columns are read by name, so their order in the table does not matter
             Customer c = new Customer();
             c.Id = Convert.ToInt32(reader["CustomerID"]);
             c.Name = reader.GetString("Name");
             c.Email = reader.GetString("Email");
-            // IsAdmin יכול להיות NULL במסד, ואז הלקוח אינו מנהל
+            // IsAdmin may be NULL in the database; NULL is treated as "not an admin"
             c.IsAdmin = reader["IsAdmin"] != DBNull.Value && Convert.ToBoolean(reader["IsAdmin"]);
             return c;
         }
 
-        // מעדכנת את customer.Id ומחזירה את המזהה החדש
+        /// <summary>Inserts a new customer and stores the new id in customer.Id.</summary>
+        /// <param name="customer">The customer to insert; its current Id is ignored.</param>
+        /// <param name="customerPassword">
+        /// The customer's password. It is stored as plain text for teaching only;
+        /// a real application must store a salted hash instead.
+        /// </param>
+        /// <returns>The id of the new customer.</returns>
         public async Task<int> InsertAsync(Customer customer, string customerPassword)
         {
             Dictionary<string, object> fields = new Dictionary<string, object>();
@@ -37,6 +51,9 @@ namespace Basic_DBL_test_class11
             return customer.Id;
         }
 
+        /// <summary>Updates the customer whose id is customer.Id. The password is not changed.</summary>
+        /// <param name="customer">The customer with its new details.</param>
+        /// <returns>The number of affected rows; 0 if there is no such customer.</returns>
         public async Task<int> UpdateAsync(Customer customer)
         {
             Dictionary<string, object> fields = new Dictionary<string, object>();
