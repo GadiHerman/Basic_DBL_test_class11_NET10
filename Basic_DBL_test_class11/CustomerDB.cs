@@ -29,7 +29,10 @@ namespace Basic_DBL_test_class11
             c.Name = reader.GetString("Name");
             c.Email = reader.GetString("Email");
             // IsAdmin may be NULL in the database; NULL is treated as "not an admin"
-            c.IsAdmin = reader["IsAdmin"] != DBNull.Value && Convert.ToBoolean(reader["IsAdmin"]);
+            if (reader["IsAdmin"] == DBNull.Value)
+                c.IsAdmin = false;
+            else
+                c.IsAdmin = Convert.ToBoolean(reader["IsAdmin"]);
             return c;
         }
 
